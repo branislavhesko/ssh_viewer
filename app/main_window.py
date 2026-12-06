@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
 
 from app import theme
 from app.backend import (AuthRequired, Backend, ConnectParams, ConnectionState, Event, EventKind,
-                         FileEntry, HostKeyUnknown)
+                         FileEntry, HostKeyUnknown, parse_target)
 from app.bridge import Bridge, display_text
 from app.models.file_list_model import FileListModel
 from app.models.tree_model import TreeModel
@@ -126,7 +126,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(bar)
         self.host = QComboBox(editable=True)
         self.host.setMinimumWidth(240)
-        self.host.lineEdit().setPlaceholderText("user@host or ~/.ssh/config alias")
+        self.host.lineEdit().setPlaceholderText("user@host, ~/.ssh/config alias, or login > node")
         hosts = self.settings.recent_hosts
         self.host.addItems(hosts + [h for h in ssh_config_hosts() if h not in hosts])
         self.host.lineEdit().returnPressed.connect(self.connect_clicked)
@@ -236,8 +236,12 @@ class MainWindow(QMainWindow):
         target = self.host.currentText().strip()
         if not target:
             return
-        username, _, host = target.rpartition("@")
-        self._params = ConnectParams(host=host, username=username or None,
+        try:
+            host, username, jump = parse_target(target)
+        except ValueError as exc:
+            self._message(str(exc))
+            return
+        self._params = ConnectParams(host=host, username=username, jump=jump,
                                      watcher=self.settings.watcher)
         self._connect()
 

@@ -78,7 +78,7 @@ def resolve(params: ConnectParams) -> dict:
     configured_hosts = options.config.get("UserKnownHostsFile")
     known_hosts = params.known_hosts or (configured_hosts[0] if configured_hosts
                                          else "~/.ssh/known_hosts")
-    hops = _jump_hops(options.config.get("ProxyJump"), params)
+    hops = _jump_hops(params.jump or options.config.get("ProxyJump"), params)
     hops.append((options.host, options.port, options.username))
     return dict(hops=hops, identity_files=[os.path.expanduser(str(i)) for i in identities],
                 password=params.password, passphrase=params.passphrase,

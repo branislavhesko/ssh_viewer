@@ -68,6 +68,10 @@ class ConnectParams:
     # None means the user's ~/.ssh/known_hosts and ~/.ssh/config.
     known_hosts: Optional[str] = None
     ssh_config: Optional[str] = None
+    # ProxyJump spec ("login" or "user@a:22,b") used instead of the config's.
+    # The last hop opens the connection, so the target is resolved over there:
+    # a cluster's compute node ("gpu-3") needs no entry of its own.
+    jump: Optional[str] = None
     keepalive_interval: int = 15
     reconnect: bool = True
     watcher: str = "auto"  # "auto", "inotify" or "polling"
@@ -92,6 +96,18 @@ def split_jump_spec(spec: Optional[str]) -> list[tuple[str, Optional[int], Optio
             host, _, port = rest.partition(":")
             hops.append((host, int(port) if port else None, user or None))
     return hops
+
+
+def parse_target(text: str) -> tuple[str, Optional[str], Optional[str]]:
+    """``[user@]host``, optionally behind jump hosts: ``login > gpu-3``.
+
+    Returns (host, username, jump spec).
+    """
+    parts = [part.strip() for part in text.split(">")]
+    if not all(parts):
+        raise ValueError(f"empty hop in {text!r}")
+    username, _, host = parts[-1].rpartition("@")
+    return host, username or None, ",".join(parts[:-1]) or None
 
 
 class HostKeyChanged(Exception):

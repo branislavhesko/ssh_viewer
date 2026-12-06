@@ -6,6 +6,7 @@ PDFs and video update live, over one SSH connection.
 ```
 remote-viewer                       # pick a host in the window
 remote-viewer myserver /var/log     # alias from ~/.ssh/config, or user@host
+remote-viewer 'login > gpu-3'       # through a jump host, like ssh -J login gpu-3
 remote-viewer --backend python ...  # force a backend (default: auto)
 ```
 
@@ -50,6 +51,14 @@ isn't installed, those tests skip unless `RV_TEST_INOTIFY_DIR` points to a
 directory containing it.
 
 ## Behaviour worth knowing
+
+- **Jump hosts.** `login > gpu-3` connects to `login` and from there to `gpu-3`
+  (hops chain: `a > b > target`; each takes `user@host:port` or a config
+  alias). The target's name is resolved on the last hop, so a SLURM compute
+  node needs no config entry. It replaces any `ProxyJump` configured for the
+  target, and your local keys and agent are used on every hop (with a shared
+  home directory, the cluster's `authorized_keys` covers its nodes). Many
+  clusters only let you onto a node while you have a job running there.
 
 - **Polling sees whole seconds.** SFTP v3 mtimes have 1 s resolution, so without
   inotify, a same-size rewrite inside the same second as the last poll goes

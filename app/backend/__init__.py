@@ -1,10 +1,11 @@
 from .interface import (Backend, ConnectParams, ConnectionState, Event, EventKind,
                         FileEntry, HostKeyChanged, HostKeyUnknown, AuthRequired, SearchHandle,
-                        Process, Shell, Transfer, TransferCancelled)
+                        Process, Shell, Transfer, TransferCancelled, parse_target)
 
 __all__ = ["Backend", "ConnectParams", "ConnectionState", "Event", "EventKind",
            "FileEntry", "HostKeyChanged", "HostKeyUnknown", "AuthRequired", "SearchHandle",
-           "Process", "Shell", "Transfer", "TransferCancelled", "create_backend"]
+           "Process", "Shell", "Transfer", "TransferCancelled", "create_backend",
+           "parse_target"]
 
 
 def create_backend(kind: str = "auto", cache_bytes: int = 512 * 1024 * 1024) -> Backend:

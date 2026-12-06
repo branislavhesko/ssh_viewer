@@ -3,7 +3,8 @@ import urllib.request
 
 import pytest
 
-from app.backend import AuthRequired, ConnectParams, HostKeyChanged, HostKeyUnknown
+from app.backend import (AuthRequired, ConnectParams, HostKeyChanged, HostKeyUnknown,
+                         parse_target)
 from app.backend.py_backend import PyBackend
 from app.backend.py_backend.range_server import parse_range
 
@@ -259,6 +260,42 @@ def test_proxy_jump(server, make_backend, tmp_path):
             f"Host inside\n  HostName 127.0.0.1\n  Port {target.port}\n  User {user}\n"
             f"  IdentityFile {server.client_key_file}\n  ProxyJump jump\n")
         params = ConnectParams(host="inside", known_hosts=str(server.known_hosts),
+                               ssh_config=str(server.ssh_config))
+        backend = make_backend()
+        backend.connect(params).result(10)
+        assert backend.read(str(target.root / "behind"), 0, 7).result(5) == b"through"
+    finally:
+        target.stop()
+
+
+def test_parse_target():
+    assert parse_target("gpu-3") == ("gpu-3", None, None)
+    assert parse_target("me@gpu-3") == ("gpu-3", "me", None)
+    assert parse_target("login > gpu-3") == ("gpu-3", None, "login")
+    assert parse_target("u@a:2222>b > me@gpu-3") == ("gpu-3", "me", "u@a:2222,b")
+    with pytest.raises(ValueError):
+        parse_target("login > ")
+
+
+def test_jump_given_in_params_resolves_the_target_on_the_jump_host(server, make_backend, tmp_path):
+    """The SLURM case: the node has no config entry, only the login node does."""
+    from conftest import Server
+    (tmp_path / "target").mkdir()
+    target = Server(tmp_path / "target")
+    try:
+        server.known_hosts.write_text(
+            server.known_hosts.read_text() + target.known_hosts.read_text())
+        (target.root / "behind").write_text("through the jump host")
+        (tmp_path / "target" / "authorized_keys").write_bytes(
+            (tmp_path / "authorized_keys").read_bytes())
+        user = os.environ["USER"]
+        server.ssh_config.write_text(
+            f"Host login\n  HostName 127.0.0.1\n  Port {server.port}\n  User {user}\n"
+            f"  IdentityFile {server.client_key_file}\n")
+        host, username, jump = parse_target(f"login > {user}@127.0.0.1")
+        params = ConnectParams(host=host, username=username, jump=jump, port=target.port,
+                               identity_files=[str(server.client_key_file)],
+                               known_hosts=str(server.known_hosts),
                                ssh_config=str(server.ssh_config))
         backend = make_backend()
         backend.connect(params).result(10)

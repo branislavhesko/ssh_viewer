@@ -126,8 +126,9 @@ class Session:
         """Hops are connected here because asyncssh's own ProxyJump handling
         would not carry our known_hosts and passphrase to them."""
         conn = None
-        for host, port, username in split_jump_spec(options.config.get("ProxyJump")):
-            hop = replace(params, host=host, port=port, username=username)
+        spec = params.jump or options.config.get("ProxyJump")
+        for host, port, username in split_jump_spec(spec):
+            hop = replace(params, host=host, port=port, username=username, jump=None)
             hop_options = self._options(hop)
             tunnel = conn or await self._open_chain(hop, hop_options)
             conn = await self._connect_one(hop, hop_options, tunnel)
